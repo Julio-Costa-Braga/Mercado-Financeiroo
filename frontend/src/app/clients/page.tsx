@@ -192,7 +192,7 @@ export default function ClientsPage() {
                 {clients.map((c) => (
                   <tr key={c.id} className="hover:bg-market-bg">
                     <td className="px-3 py-2">
-                      <Link href={`/clients/${c.id}`} className="font-medium text-gray-200 hover:text-market-accent">{c.name}</Link>
+                      <Link href={`/clients/${c.id}`} title={c.name} className="block max-w-[16rem] truncate font-medium text-gray-200 hover:text-market-accent">{c.name}</Link>
                       <div className="mt-1"><ClickToCall sources={[c.phone, c.name]} /></div>
                     </td>
                     <td className="px-3 py-2 text-gray-400">{c.phone || '—'}</td>

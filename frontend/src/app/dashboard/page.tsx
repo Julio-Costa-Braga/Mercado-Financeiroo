@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Main } from '@/components/layout'
 import { Card, ChangeBadge, StatusBadge, Spinner, formatPrice, timeAgo, PageHeader, Button } from '@/components/ui'
+import { CandleChart } from '@/components/CandleChart'
 import { api } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
 
@@ -43,6 +44,15 @@ function TypeLabel({ type }: { type: string }) {
   )
 }
 
+function LiveClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  return <span className="tabular-nums text-xs text-emerald-300">{now.toLocaleTimeString()}</span>
+}
+
 function SectionTitle({ title, updatedAt, accent = false }: { title: string; updatedAt?: string; accent?: boolean }) {
   const { t, locale } = useI18n()
   return (
@@ -66,6 +76,8 @@ export default function DashboardPage() {
   const [error, setError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [lastFetched, setLastFetched] = useState<Date | null>(null)
+  const [ticker, setTicker] = useState('BTC')
+  const [choices, setChoices] = useState<Array<{ ticker: string; name: string; type: string }>>([])
   const timerRef = useRef<ReturnType<typeof setInterval>>()
 
   const load = useCallback(async (silent = false) => {
@@ -87,7 +99,17 @@ export default function DashboardPage() {
   // First load
   useEffect(() => {
     load()
+    const saved = window.localStorage.getItem('mnt-dash-chart')
+    if (saved) setTicker(saved)
+    api.get<{ assets: Array<{ ticker: string; name: string; type: string }> }>('/market?limit=100')
+      .then((res) => setChoices(res.assets || []))
+      .catch(() => {})
   }, [load])
+
+  function choose(next: string) {
+    setTicker(next)
+    window.localStorage.setItem('mnt-dash-chart', next)
+  }
 
   // Clock for live "updated" badge + auto-refresh every 60s
   useEffect(() => {
@@ -150,7 +172,12 @@ export default function DashboardPage() {
             <SectionTitle title={t('dashboard.marketNow')} updatedAt={marketUpdated} accent />
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
               {data?.marketNow.slice(0, 6).map((m) => (
-                <div key={m.ticker} className="bg-market-bg/60 border border-market-border rounded-xl p-3 hover:border-market-accent/40 transition-colors group">
+                <button
+                  type="button"
+                  key={m.ticker}
+                  onClick={() => choose(m.ticker)}
+                  className={`text-left bg-market-bg/60 border rounded-xl p-3 hover:border-market-accent/40 transition-colors group ${ticker === m.ticker ? 'border-market-accent' : 'border-market-border'}`}
+                >
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-semibold text-gray-300">{m.ticker}</p>
                     <TypeLabel type={m.type} />
@@ -162,9 +189,39 @@ export default function DashboardPage() {
                       {quoteAt(m)}
                     </span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
+          </Card>
+        </div>
+
+        <div className="md:col-span-2 xl:col-span-3">
+          <Card className="border-market-border/80">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-white">{t('dashboard.chart')}</h3>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <LiveClock />
+              </div>
+              <label className="flex items-center gap-2 text-xs text-gray-400">
+                {t('dashboard.choose')}
+                <select
+                  value={ticker}
+                  onChange={(event) => choose(event.target.value)}
+                  className="bg-market-bg border border-market-border rounded-lg px-2 py-1.5 text-sm text-gray-100"
+                >
+                  {(choices.length
+                    ? choices
+                    : (data?.marketNow || []).map((item) => ({ ticker: item.ticker, name: item.ticker, type: item.type }))
+                  ).map((item) => (
+                    <option key={`${item.type}-${item.ticker}`} value={item.ticker}>
+                      {item.ticker} · {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <CandleChart ticker={ticker} />
           </Card>
         </div>
 
@@ -238,31 +295,6 @@ export default function DashboardPage() {
                   <span className="text-xs font-mono text-gray-400">{c.priorityScore}</span>
                 </div>
               </Link>
-            ))}
-          </div>
-        </Card>
-
-        {/* NOTÍCIAS */}
-        <Card>
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-gray-200">{t('dashboard.news')}</h3>
-            <Link href="/news" className="text-xs text-market-accent hover:underline">{t('dashboard.seeAll')}</Link>
-          </div>
-          <div className="space-y-3">
-            {data?.news.slice(0, 5).map((n) => (
-              <div key={n.id} className="border-b border-market-border pb-2.5 last:border-0">
-                <p className="text-sm text-gray-300 line-clamp-2">{n.title}</p>
-                <div className="flex items-center gap-2 mt-1.5">
-                  <span className="text-xs text-gray-500">{n.source}</span>
-                  <span className="w-0.5 h-0.5 rounded-full bg-gray-600" />
-                  <span className="text-xs text-gray-600">{timeAgo(n.publishedAt, locale)}</span>
-                  {n.sentiment !== null && n.sentiment !== undefined && (
-                    <span className={`text-xs ml-auto ${n.sentiment >= 0 ? 'text-market-up' : 'text-market-down'}`}>
-                      {n.sentiment >= 0 ? '+' : ''}{n.sentiment.toFixed(2)}
-                    </span>
-                  )}
-                </div>
-              </div>
             ))}
           </div>
         </Card>

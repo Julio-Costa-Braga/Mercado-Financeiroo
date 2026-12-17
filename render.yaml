@@ -45,9 +45,15 @@ services:
         sync: false
       # Frontend (redirect pós-checkout do Stripe)
       - key: FRONTEND_URL
-        value: https://mercado-financeiroo.vercel.app
+        value: https://market-now-trade.vercel.app
       - key: MARKET_UPDATE_INTERVAL_MS
         value: "3600000"
+      - key: TENOROX_API_BASE
+        value: https://webtrader.tenorox.com/as/api
+      - key: TENOROX_LOGIN
+        sync: false
+      - key: TENOROX_PASSWORD
+        sync: false
       - key: TENOROX_QUOTES_URL
         sync: false
       - key: TENOROX_API_KEY
