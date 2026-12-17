@@ -363,6 +363,7 @@ export default function SalesPage() {
   const [metrics, setMetrics] = useState<SalesMetrics | null>(null)
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<'kanban' | 'dashboard' | 'base'>('kanban')
+  const [boardMode, setBoardMode] = useState<'kanban' | 'sheet'>('kanban')
   const [dragged, setDragged] = useState<{ id: string; from: StageKey } | null>(null)
   const [over, setOver] = useState<StageKey | null>(null)
   const [moving, setMoving] = useState(false)
@@ -543,7 +544,40 @@ export default function SalesPage() {
             </Card>
           </div>
 
-          {/* Board */}
+          <div className="flex gap-2 mb-3">
+            <button type="button" onClick={() => setBoardMode('kanban')} className={`px-3 py-1.5 rounded-lg text-xs ${boardMode === 'kanban' ? 'bg-market-accent/15 text-market-accent' : 'text-gray-500 border border-market-border'}`}>Kanban</button>
+            <button type="button" onClick={() => setBoardMode('sheet')} className={`px-3 py-1.5 rounded-lg text-xs ${boardMode === 'sheet' ? 'bg-market-accent/15 text-market-accent' : 'text-gray-500 border border-market-border'}`}>Planilha</button>
+          </div>
+          {boardMode === 'sheet' ? (
+            <Card>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-[11px] uppercase text-gray-500 border-b border-market-border">
+                      <th className="py-2 pr-3">Cliente</th>
+                      <th className="py-2 pr-3">Telefone</th>
+                      <th className="py-2 pr-3">E-mail</th>
+                      <th className="py-2 pr-3">Etapa</th>
+                      <th className="py-2 pr-3">Responsável</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {COLUMN_CFG.filter((col) => columns.includes(col.key)).flatMap((col) =>
+                      (data?.columns[col.key] || []).map((card) => (
+                        <tr key={card.id} className="border-b border-market-border/50">
+                          <td className="py-2 pr-3"><Link href={`/clients/${card.id}`} className="text-gray-100 hover:text-market-accent">{card.name}</Link></td>
+                          <td className="py-2 pr-3 text-gray-400">{card.phone || '—'}</td>
+                          <td className="py-2 pr-3 text-gray-400">{card.email || '—'}</td>
+                          <td className="py-2 pr-3 text-gray-300">{t(col.labelKey as any)}</td>
+                          <td className="py-2 pr-3 text-gray-400">{card.owner || card.soldBy || '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : (
           <div className="flex gap-4 overflow-x-auto pb-4 -mx-1 px-1">
             {COLUMN_CFG.filter((col) => columns.includes(col.key)).map((col) => {
               const cards = data?.columns[col.key] || []
@@ -634,6 +668,7 @@ export default function SalesPage() {
               )
             })}
           </div>
+          )}
 
           <div className="mt-2 flex items-center gap-3 text-[11px] text-gray-600">
             <Button size="sm" variant="ghost" onClick={() => load()}>

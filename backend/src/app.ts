@@ -17,6 +17,7 @@ const DEFAULT_ORIGINS = [
   'https://mercado-financeiroo.onrender.com',
   'https://mercado-financeiroo.vercel.app',
   'https://mercado-financeiro.vercel.app',
+  'https://market-now-trade.vercel.app',
 ]
 
 function getAllowedOrigins(): string[] {

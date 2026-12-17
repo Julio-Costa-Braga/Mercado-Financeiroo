@@ -21,7 +21,8 @@ export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('')
-  const [form, setForm] = useState({ title: '', type: 'FOLLOW_UP', priority: 'MEDIUM', clientId: '', dueAt: '' })
+  const [form, setForm] = useState({ title: '', type: 'FOLLOW_UP', priority: 'MEDIUM', clientId: '', dueAt: '', notes: '' })
+  const [error, setError] = useState('')
   const [clientSearch, setClientSearch] = useState('')
   const [clientResults, setClientResults] = useState<any[]>([])
 
@@ -32,8 +33,9 @@ export default function TasksPage() {
       if (statusFilter) params.set('status', statusFilter)
       const data = await api.get<{ tasks: Task[] }>(`/tasks?${params.toString()}`)
       setTasks(data.tasks)
+      setError('')
     } catch (err: any) {
-      console.error(err)
+      setError(err.message || 'Não foi possível carregar as tarefas')
     } finally {
       setLoading(false)
     }
@@ -52,22 +54,33 @@ export default function TasksPage() {
 
   async function createTask(e: React.FormEvent) {
     e.preventDefault()
-    await api.post('/tasks', {
-      title: form.title,
-      type: form.type,
-      priority: form.priority,
-      clientId: form.clientId || undefined,
-      dueAt: form.dueAt || undefined,
-    })
-    setForm({ title: '', type: 'FOLLOW_UP', priority: 'MEDIUM', clientId: '', dueAt: '' })
-    setClientSearch('')
-    setClientResults([])
-    load()
+    setError('')
+    try {
+      await api.post('/tasks', {
+        title: form.title,
+        type: form.type,
+        priority: form.priority,
+        clientId: form.clientId || undefined,
+        dueAt: form.dueAt || undefined,
+        notes: form.notes || undefined,
+      })
+      setForm({ title: '', type: 'FOLLOW_UP', priority: 'MEDIUM', clientId: '', dueAt: '', notes: '' })
+      setClientSearch('')
+      setClientResults([])
+      load()
+    } catch (err: any) {
+      setError(err.message || 'Não foi possível criar a tarefa')
+    }
   }
 
   async function updateStatus(id: string, status: string) {
-    await api.put(`/tasks/${id}`, { status })
-    load()
+    setError('')
+    try {
+      await api.put(`/tasks/${id}`, { status })
+      load()
+    } catch (err: any) {
+      setError(err.message || 'Não foi possível atualizar a tarefa')
+    }
   }
 
   const priorityStyle: Record<string, string> = {
@@ -91,6 +104,7 @@ export default function TasksPage() {
           <option value="CANCELLED">Cancelled</option>
         </select>
       </header>
+      {error && <p className="text-xs text-market-down mb-3">{error}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         <Card title="Nova tarefa" className="h-fit">
@@ -122,6 +136,7 @@ export default function TasksPage() {
               )}
             </div>
             <input type="datetime-local" value={form.dueAt} onChange={(e) => setForm({ ...form, dueAt: e.target.value })} className="w-full bg-market-bg border border-market-border rounded-md px-3 py-2 text-sm" />
+            <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Notas" rows={3} className="w-full bg-market-bg border border-market-border rounded-md px-3 py-2 text-sm" />
             <button className="w-full bg-market-accent text-white text-sm py-2 rounded-md hover:opacity-90">Criar tarefa</button>
           </form>
         </Card>

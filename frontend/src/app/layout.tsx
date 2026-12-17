@@ -6,7 +6,7 @@ import { I18nProvider } from '@/lib/i18n'
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
 export const metadata: Metadata = {
-  title: 'Market Now - Mercado Financeiro',
+  title: 'Market Now Trade',
   description: 'Plataforma de análise de mercado e gestão de clientes',
 }
 

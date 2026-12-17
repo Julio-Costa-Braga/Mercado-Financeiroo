@@ -35,18 +35,21 @@ export async function evaluateAlerts(
 ): Promise<void> {
   const alerts = activeByAsset.get(assetId) ?? []
   for (const a of alerts) {
-    if (a.threshold == null) continue
+    if (a.threshold == null && a.condition !== 'drop3x') continue
+
+    const cmp = (value: number) => {
+      if (a.condition === '>') return value > a.threshold!
+      if (a.condition === '>=') return value >= a.threshold!
+      if (a.condition === '<') return value < a.threshold!
+      if (a.condition === '<=') return value <= a.threshold!
+      if (a.condition === 'drop3x') return value <= -Math.abs(a.threshold || 3)
+      return false
+    }
 
     let hit = false
-    if (a.type === 'PRICE') {
-      hit = a.condition === '>' ? quote.price > a.threshold : a.condition === '<' ? quote.price < a.threshold : false
-    } else if (a.type === 'MARKET') {
-      const ch = quote.changePct1D ?? 0
-      hit = a.condition === '>' ? ch > a.threshold : a.condition === '<' ? ch < a.threshold : false
-    } else if (a.type === 'VOLUME') {
-      const v = Number(quote.volume ?? 0n)
-      hit = a.condition === '>' ? v > a.threshold : a.condition === '<' ? v < a.threshold : false
-    }
+    if (a.type === 'PRICE') hit = cmp(quote.price)
+    else if (a.type === 'MARKET') hit = cmp(quote.changePct1D ?? 0)
+    else if (a.type === 'VOLUME') hit = cmp(Number(quote.volume ?? 0n))
     if (!hit) continue
 
     try {

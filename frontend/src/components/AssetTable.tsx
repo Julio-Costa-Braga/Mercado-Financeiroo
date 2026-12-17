@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Main } from '@/components/layout'
 import { Card, ChangeBadge, Table, Spinner, formatBigNumber, formatPrice } from '@/components/ui'
+import { CandleChart } from '@/components/CandleChart'
 import { api } from '@/lib/api'
 
 interface Asset {
@@ -21,6 +22,7 @@ interface Asset {
     changePct30D: number | null
     volume: string | null
     marketCap: string | null
+    updatedAt?: string
   } | null
 }
 
@@ -33,6 +35,8 @@ export default function AssetTable({ title, type }: { title: string; type: strin
   const [assets, setAssets] = useState<Asset[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState('')
+  const [clock, setClock] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -40,7 +44,9 @@ export default function AssetTable({ title, type }: { title: string; type: strin
       const params = new URLSearchParams({ type, limit: '50' })
       if (search) params.set('search', search)
       const data = await api.get<AssetsResponse>(`/market?${params.toString()}`)
-      setAssets(data.assets.filter((a) => a.quote))
+      const rows = data.assets.filter((a) => a.quote)
+      setAssets(rows)
+      setSelected((current) => current && rows.some((a) => a.ticker === current) ? current : rows[0]?.ticker || '')
     } catch (err: any) {
       console.error(err)
     } finally {
@@ -53,6 +59,18 @@ export default function AssetTable({ title, type }: { title: string; type: strin
     return () => clearTimeout(t)
   }, [load])
 
+  useEffect(() => {
+    const refresh = setInterval(load, 60 * 60 * 1000)
+    return () => clearInterval(refresh)
+  }, [load])
+
+  useEffect(() => {
+    const tick = () => setClock(new Date().toLocaleTimeString())
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [])
+
   const columns = type === 'FOREX'
     ? ['Par', 'Nome', 'Preço', 'Bid', 'Ask', 'Spread', '1D', '30D']
     : ['Ticker', 'Nome', 'Preço', '1D', '5D', '30D', 'Volume', 'Market Cap', 'Setor']
@@ -63,7 +81,7 @@ export default function AssetTable({ title, type }: { title: string; type: strin
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold text-white">{title}</h1>
-            <p className="text-sm text-gray-500">Ativos do tipo {type}</p>
+            <p className="text-sm text-gray-500">Cotação e market cap renovados de hora em hora. O relógio ao lado é só o horário local.</p>
           </div>
           <input
             value={search}
@@ -77,6 +95,30 @@ export default function AssetTable({ title, type }: { title: string; type: strin
       {loading ? (
         <Spinner />
       ) : (
+        <>
+        {selected && (
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4 mb-4">
+            <Card title={selected}>
+              <CandleChart ticker={selected} />
+            </Card>
+            <Card title={`Painel ${clock}`}>
+              <div className="max-h-64 overflow-y-auto space-y-1">
+                {assets.slice(0, 20).map((asset) => (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    onClick={() => setSelected(asset.ticker)}
+                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${selected === asset.ticker ? 'bg-market-accent/10' : 'hover:bg-market-bg'}`}
+                  >
+                    <span className="text-sm text-gray-200">{asset.ticker}</span>
+                    <span className="text-sm tabular-nums text-gray-300">{formatPrice(asset.quote?.price || 0)}</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-market-up animate-pulse" />
+                  </button>
+                ))}
+              </div>
+            </Card>
+          </div>
+        )}
         <Card>
           <Table headers={columns}>
             {assets.map((a) => {
@@ -112,6 +154,7 @@ export default function AssetTable({ title, type }: { title: string; type: strin
             })}
           </Table>
         </Card>
+        </>
       )}
     </Main>
   )

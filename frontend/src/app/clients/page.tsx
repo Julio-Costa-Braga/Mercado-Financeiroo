@@ -3,12 +3,15 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Main } from '@/components/layout'
 import { Card, Spinner, StatusBadge, formatDate } from '@/components/ui'
+import { ClickToCall } from '@/components/ClickToCall'
 import { api } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
 
 interface Client {
   id: string
   name: string
+  email: string | null
+  phone: string | null
   country: string | null
   status: string
   churnRisk: number
@@ -35,7 +38,7 @@ export default function ClientsPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const params = new URLSearchParams({ limit: '50' })
+      const params = new URLSearchParams({ limit: '200' })
       if (status) params.set('status', status)
       if (churnMin) params.set('churnRisk', churnMin)
       if (search) params.set('search', search)
@@ -68,6 +71,20 @@ export default function ClientsPage() {
       load()
     } catch (err: any) {
       console.error(err)
+    }
+  }
+
+  async function repairImported() {
+    setImporting(true)
+    setImportMsg('')
+    try {
+      const d = await api.post<{ fixed: number; scanned: number }>('/clients/repair-import')
+      setImportMsg(`${d.fixed} clientes reorganizados de ${d.scanned} com nome colado.`)
+      load()
+    } catch (err: any) {
+      setImportMsg(err.message || 'Não foi possível reorganizar')
+    } finally {
+      setImporting(false)
     }
   }
 
@@ -105,6 +122,13 @@ export default function ClientsPage() {
             className="hidden"
             onChange={handleImportFile}
           />
+          <button
+            onClick={repairImported}
+            disabled={importing}
+            className="bg-market-card text-white text-sm px-3 py-2 rounded-md hover:opacity-90 disabled:opacity-50"
+          >
+            Reorganizar
+          </button>
           <button
             onClick={() => fileRef.current?.click()}
             disabled={importing}
@@ -154,6 +178,8 @@ export default function ClientsPage() {
               <thead>
                 <tr className="border-b border-market-border text-left">
                   <th className="px-3 py-2 text-xs font-medium text-gray-400">Nome</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-400">Telefone</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-400">E-mail</th>
                   <th className="px-3 py-2 text-xs font-medium text-gray-400">País</th>
                   <th className="px-3 py-2 text-xs font-medium text-gray-400">Status</th>
                   <th className="px-3 py-2 text-xs font-medium text-gray-400">Owner</th>
@@ -167,7 +193,10 @@ export default function ClientsPage() {
                   <tr key={c.id} className="hover:bg-market-bg">
                     <td className="px-3 py-2">
                       <Link href={`/clients/${c.id}`} className="font-medium text-gray-200 hover:text-market-accent">{c.name}</Link>
+                      <div className="mt-1"><ClickToCall sources={[c.phone, c.name]} /></div>
                     </td>
+                    <td className="px-3 py-2 text-gray-400">{c.phone || '—'}</td>
+                    <td className="px-3 py-2 text-gray-400">{c.email || '—'}</td>
                     <td className="px-3 py-2 text-gray-400">{c.country || '—'}</td>
                     <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
                     <td className="px-3 py-2 text-gray-400">{c.owner?.name || '—'}</td>

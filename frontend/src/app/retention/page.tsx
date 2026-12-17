@@ -25,6 +25,7 @@ interface KanbanCard {
   daysSinceContact: number | null
   lastEvent: { type: string; date: string } | null
   interests: string[]
+  phone?: string | null
   openTasksCount: number
   alertsCount: number
   riskProfile: string | null
@@ -92,6 +93,7 @@ export default function RetentionPage() {
   const [moving, setMoving] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [boardMode, setBoardMode] = useState<'kanban' | 'sheet'>('kanban')
 
   const load = useCallback(async () => {
     try {
@@ -211,7 +213,40 @@ export default function RetentionPage() {
         </Card>
       </div>
 
-      {/* Board */}
+      <div className="flex gap-2 mb-3">
+        <button type="button" onClick={() => setBoardMode('kanban')} className={`px-3 py-1.5 rounded-lg text-xs ${boardMode === 'kanban' ? 'bg-market-accent/15 text-market-accent' : 'text-gray-500 border border-market-border'}`}>Kanban</button>
+        <button type="button" onClick={() => setBoardMode('sheet')} className={`px-3 py-1.5 rounded-lg text-xs ${boardMode === 'sheet' ? 'bg-market-accent/15 text-market-accent' : 'text-gray-500 border border-market-border'}`}>Planilha</button>
+      </div>
+      {boardMode === 'sheet' ? (
+        <Card>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-[11px] uppercase text-gray-500 border-b border-market-border">
+                  <th className="py-2 pr-3">Cliente</th>
+                  <th className="py-2 pr-3">Telefone</th>
+                  <th className="py-2 pr-3">Etapa</th>
+                  <th className="py-2 pr-3">Owner</th>
+                  <th className="py-2 pr-3">Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COLUMN_CFG.flatMap((col) =>
+                  (data?.columns[col.key] || []).map((card) => (
+                    <tr key={card.id} className="border-b border-market-border/50">
+                      <td className="py-2 pr-3"><Link href={`/clients/${card.id}`} className="text-gray-100 hover:text-market-accent">{card.name}</Link></td>
+                      <td className="py-2 pr-3 text-gray-400">{card.phone || '—'}</td>
+                      <td className="py-2 pr-3 text-gray-300">{t(col.labelKey as any)}</td>
+                      <td className="py-2 pr-3 text-gray-400">{card.owner || '—'}</td>
+                      <td className="py-2 pr-3 text-gray-300">{card.priorityScore}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ) : (
       <div className="flex gap-4 overflow-x-auto pb-4 -mx-1 px-1">
         {COLUMN_CFG.map((col) => {
           const clients = data?.columns[col.key] || []
@@ -371,6 +406,7 @@ export default function RetentionPage() {
           )
         })}
       </div>
+      )}
 
       <div className="mt-2 flex items-center gap-3 text-[11px] text-gray-600">
         <Button size="sm" variant="ghost" onClick={() => load()}>

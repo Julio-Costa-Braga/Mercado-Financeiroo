@@ -8,6 +8,7 @@ import { useI18n } from '@/lib/i18n'
 import { effectiveModules } from '@/lib/modules'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import ChatWidget from '@/components/ChatWidget'
+import { ClientShell } from '@/components/ClientShell'
 
 interface User {
   id: string
@@ -58,19 +59,16 @@ const TEAM_NAV: NavItem[] = [
   { href: '/dashboard', labelKey: 'nav.dashboard', icon: 'dashboard', module: 'dashboard' },
   { href: '/market/stocks', labelKey: 'nav.markets', icon: 'market', module: 'market' },
   { href: '/research', labelKey: 'nav.research', icon: 'research', module: 'research' },
-  { href: '/news', labelKey: 'nav.news', icon: 'news', module: 'news' },
-  { href: '/macro', labelKey: 'nav.macro', icon: 'macro', module: 'macro' },
-  { href: '/calendar', labelKey: 'nav.calendar', icon: 'calendar', module: 'calendar' },
 ]
 
 const CRM_NAV: NavItem[] = [
   { href: '/clients', labelKey: 'nav.clients', icon: 'clients', module: 'clients' },
   { href: '/vendas', labelKey: 'nav.sales', icon: 'clients', module: 'sales' },
   { href: '/retention', labelKey: 'nav.retention', icon: 'retention', module: 'retention' },
-  { href: '/deposits', labelKey: 'nav.deposits', icon: 'deposits', module: 'deposits' },
   { href: '/tasks', labelKey: 'nav.tasks', icon: 'tasks', module: 'tasks' },
   { href: '/reports', labelKey: 'nav.reports', icon: 'reports', module: 'reports' },
   { href: '/assistant', labelKey: 'nav.assistant', icon: 'assistant', module: 'assistant' },
+  { href: '/alerts', labelKey: 'nav.alerts', icon: 'alerts', module: 'alerts' },
 ]
 
 const CLIENT_NAV: NavItem[] = [
@@ -83,15 +81,9 @@ const CLIENT_NAV: NavItem[] = [
   { href: '/assistant', labelKey: 'nav.assistant', icon: 'assistant', module: 'portal' },
 ]
 
-const WATCHLIST_NAV: NavItem[] = [
-  { href: '/watchlist', labelKey: 'nav.watchlist', icon: 'watchlist', module: 'watchlist' },
-  { href: '/alerts', labelKey: 'nav.alerts', icon: 'alerts', module: 'alerts' },
-]
-
 const ADMIN_NAV: NavItem[] = [
   { href: '/notifications', labelKey: 'nav.notifications', icon: 'notifications', module: 'notifications' },
   { href: '/integrations', labelKey: 'nav.integrations', icon: 'integrations', module: 'integrations' },
-  { href: '/admin/knowledge', labelKey: 'nav.knowledge', icon: 'assistant', module: 'admin' },
   { href: '/admin', labelKey: 'nav.admin', icon: 'admin', module: 'admin' },
   { href: '/audit', labelKey: 'nav.audit', icon: 'audit', module: 'audit' },
   { href: '/health', labelKey: 'nav.health', icon: 'health', module: 'health' },
@@ -140,7 +132,7 @@ function Logo() {
         </svg>
       </div>
       <div>
-        <p className="text-base font-bold text-white leading-tight">Market Now</p>
+        <p className="text-base font-bold text-white leading-tight">Market Now Trade</p>
         <p className="text-[10px] text-gray-500">Trading Platform</p>
       </div>
     </div>
@@ -326,7 +318,6 @@ export function Sidebar() {
           <>
             <SidebarSection title={t('nav.section.markets')} items={filterNav(TEAM_NAV)} pathname={pathname} />
             <SidebarSection title={t('nav.section.crm')} items={filterNav(CRM_NAV)} pathname={pathname} />
-            <SidebarSection items={filterNav(WATCHLIST_NAV)} pathname={pathname} />
           </>
         )}
       </nav>
@@ -386,6 +377,10 @@ export function Main({ children }: { children: React.ReactNode }) {
       router.replace('/dashboard')
     }
   }, [guardRole, pathname, router])
+
+  if (guardRole === 'CLIENT') {
+    return <ClientShell>{children}</ClientShell>
+  }
 
   return (
     <div className="flex min-h-screen bg-market-bg">

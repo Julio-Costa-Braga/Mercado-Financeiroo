@@ -22,14 +22,17 @@ export default function AlertsPage() {
   const [form, setForm] = useState({ type: 'PRICE', condition: '<', threshold: '', assetId: '' })
   const [searchAsset, setSearchAsset] = useState('')
   const [assetResults, setAssetResults] = useState<any[]>([])
+  const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const data = await api.get<{ alerts: Alert[] }>('/alerts')
       setAlerts(data.alerts)
+      setError('')
     } catch (err: any) {
-      console.error(err)
+      setError(err.message || 'Não foi possível carregar os alertas')
     } finally {
       setLoading(false)
     }
@@ -48,16 +51,33 @@ export default function AlertsPage() {
 
   async function createAlert(e: React.FormEvent) {
     e.preventDefault()
-    await api.post('/alerts', {
-      type: form.type,
-      condition: form.condition,
-      threshold: form.threshold ? parseFloat(form.threshold) : undefined,
-      assetId: form.assetId || undefined,
-    })
-    setForm({ type: 'PRICE', condition: '<', threshold: '', assetId: '' })
-    setSearchAsset('')
-    setAssetResults([])
-    load()
+    setError('')
+    try {
+      await api.post('/alerts', {
+        type: form.type,
+        condition: form.condition,
+        threshold: form.threshold ? parseFloat(form.threshold) : undefined,
+        assetId: form.assetId || undefined,
+      })
+      setForm({ type: 'PRICE', condition: '<', threshold: '', assetId: '' })
+      setSearchAsset('')
+      setAssetResults([])
+      setInfo('Alerta criado.')
+      load()
+    } catch (err: any) {
+      setError(err.message || 'Não foi possível criar o alerta')
+    }
+  }
+
+  async function checkNow() {
+    setError('')
+    try {
+      const data = await api.post<{ checked: number; message?: string }>('/alerts/check')
+      setInfo(data.message || `${data.checked} ativos verificados com a cotação atual.`)
+      load()
+    } catch (err: any) {
+      setError(err.message || 'Não foi possível verificar os alertas')
+    }
   }
 
   async function toggleAlert(a: Alert) {
@@ -75,7 +95,13 @@ export default function AlertsPage() {
 
   return (
     <Main>
-      <PageHeader title="Alertas" subtitle="Regras de mercado, preço e clientes" />
+      <PageHeader
+        title="Alertas"
+        subtitle="Regras de mercado, preço e clientes"
+        actions={<Button variant="ghost" onClick={checkNow}>Verificar agora</Button>}
+      />
+      {error && <p className="text-xs text-market-down mb-3">{error}</p>}
+      {info && <p className="text-xs text-market-accent mb-3">{info}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card title="Novo alerta">
@@ -89,15 +115,15 @@ export default function AlertsPage() {
               </select>
             </Field>
 
-            {(form.type === 'MARKET' || form.type === 'VOLUME') && (
-              <Field label="Condição">
-                <select className={selectCls} value={form.condition} onChange={(e) => setForm({ ...form, condition: e.target.value })}>
-                  <option value="<">Menor que</option>
-                  <option value=">">Maior que</option>
-                  <option value="drop3x">Queda &gt; 3%</option>
-                </select>
-              </Field>
-            )}
+            <Field label="Condição">
+              <select className={selectCls} value={form.condition} onChange={(e) => setForm({ ...form, condition: e.target.value })}>
+                <option value="<">Menor que</option>
+                <option value=">">Maior que</option>
+                <option value="<=">Menor ou igual</option>
+                <option value=">=">Maior ou igual</option>
+                <option value="drop3x">Queda de 3% ou mais</option>
+              </select>
+            </Field>
 
             <Field label="Buscar ativo">
               <input

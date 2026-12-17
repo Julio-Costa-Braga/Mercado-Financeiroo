@@ -25,7 +25,7 @@ services:
       - key: REDIS_URL
         value: ""
       - key: CORS_ORIGINS
-        value: "https://mercado-financeiroo.vercel.app,http://localhost:3000"
+        value: "https://mercado-financeiroo.vercel.app,https://market-now-trade.vercel.app,http://localhost:3000"
       # LLM (chat/briefings): Groq é o provider padrão; OpenAI é fallback
       - key: GROQ_API_KEY
         sync: false
@@ -46,3 +46,9 @@ services:
       # Frontend (redirect pós-checkout do Stripe)
       - key: FRONTEND_URL
         value: https://mercado-financeiroo.vercel.app
+      - key: MARKET_UPDATE_INTERVAL_MS
+        value: "3600000"
+      - key: TENOROX_QUOTES_URL
+        sync: false
+      - key: TENOROX_API_KEY
+        sync: false

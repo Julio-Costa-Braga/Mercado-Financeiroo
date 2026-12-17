@@ -216,6 +216,7 @@ export async function getRetentionKanban(req: Request, res: Response, next: Next
         id: c.id,
         name: c.name,
         email: c.email,
+        phone: c.phone,
         status: c.status,
         stage,
         owner: c.owner?.name ?? null,

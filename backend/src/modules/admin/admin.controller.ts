@@ -105,6 +105,9 @@ export async function updateUser(req: Request, res: Response, next: NextFunction
 
     const existing = await prisma.user.findUnique({ where: { id } })
     if (!existing) throw Errors.notFound('Usuário não encontrado')
+    if (password && String(password).length < 8) {
+      throw Errors.badRequest('A senha deve ter pelo menos 8 caracteres')
+    }
 
     const user = await prisma.user.update({
       where: { id },

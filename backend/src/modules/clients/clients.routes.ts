@@ -1,12 +1,14 @@
 import { Router } from 'express'
 import multer from 'multer'
-import { authenticate, requireTeam, requireModules } from '../../middleware/auth'
+import { authenticate, requireTeam, requireModules, requireRole } from '../../middleware/auth'
 import {
   listClients,
   getClient,
   createClient,
   updateClient,
   importClients,
+  repairImportedClients,
+  setClientPortalPassword,
   addInterest,
   removeInterest,
   addNote,
@@ -29,11 +31,13 @@ router.get('/priority', authenticate, requireTeam, requireModules('clients'), ge
 router.get('/:id', authenticate, requireTeam, requireModules('clients'), getClient)
 router.post('/', authenticate, requireTeam, requireModules('clients'), createClient)
 router.post('/import', authenticate, requireTeam, requireModules('clients'), upload.single('file'), importClients)
+router.post('/repair-import', authenticate, requireTeam, requireModules('clients'), requireRole('ADMIN', 'MANAGER', 'CRM'), repairImportedClients)
 router.put('/:id', authenticate, requireTeam, requireModules('clients'), updateClient)
 router.post('/:id/interests', authenticate, requireTeam, requireModules('clients'), addInterest)
 router.delete('/:id/interests', authenticate, requireTeam, requireModules('clients'), removeInterest)
 router.post('/:id/notes', authenticate, requireTeam, requireModules('clients'), addNote)
 router.post('/:id/contacts', authenticate, requireTeam, requireModules('clients'), addContact)
+router.post('/:id/portal-access', authenticate, requireRole('ADMIN', 'MANAGER'), setClientPortalPassword)
 
 // Documentos do cliente (CRM / equipe)
 router.post('/:id/documents', authenticate, requireTeam, requireModules('clients'), upload.single('file'), uploadClientDocument)

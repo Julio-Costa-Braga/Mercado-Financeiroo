@@ -74,6 +74,7 @@ export default function AdminPage() {
   const [editId, setEditId] = useState<string | null>(null)
   const [editRole, setEditRole] = useState('')
   const [editModules, setEditModules] = useState<string[]>([])
+  const [editPassword, setEditPassword] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -132,12 +133,18 @@ export default function AdminPage() {
     setEditId(u.id)
     setEditRole(u.role)
     setEditModules(effectiveModules(u.role, u.modules))
+    setEditPassword('')
   }
 
   async function saveEdit(u: AdminUser) {
     try {
-      await api.put(`/admin/users/${u.id}`, { role: editRole, modules: editModules })
-      setMessage(`Acessos de ${u.name} atualizados!`)
+      await api.put(`/admin/users/${u.id}`, {
+        role: editRole,
+        modules: editModules,
+        ...(editPassword.trim() ? { password: editPassword.trim() } : {}),
+      })
+      setMessage(editPassword.trim() ? `Senha e acessos de ${u.name} atualizados.` : `Acessos de ${u.name} atualizados!`)
+      setEditPassword('')
       setEditId(null)
       load()
     } catch (err: any) {
@@ -259,6 +266,13 @@ export default function AdminPage() {
                                   <span className="text-xs text-gray-500">Cargo:</span>
                                   <RoleSelect value={editRole} onChange={setEditRole} />
                                 </div>
+                                <input
+                                  type="password"
+                                  value={editPassword}
+                                  onChange={(e) => setEditPassword(e.target.value)}
+                                  placeholder="Nova senha (mín. 8)"
+                                  className={`${inputCls} max-w-xs`}
+                                />
                                 <Button size="sm" onClick={() => saveEdit(u)}>Salvar acessos</Button>
                                 <Button size="sm" variant="ghost" onClick={() => setEditId(null)}>Cancelar</Button>
                               </div>

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { Main } from '@/components/layout'
 import { Button, Card, EmptyState, PageHeader, Spinner, StatusBadge, formatDate, inputCls } from '@/components/ui'
+import { ClientDesk } from '@/components/ClientDesk'
 import { api } from '@/lib/api'
 
 interface Client360 {
@@ -211,6 +212,17 @@ export default function Client360Page() {
             )}
           </span>
         }
+      />
+
+      <ClientDesk
+        clientId={String(id)}
+        name={c.name}
+        email={c.email || null}
+        phone={c.phone || null}
+        contacts={c.contacts || []}
+        notes={c.notes || []}
+        portalEmail={c.user?.email || null}
+        onSaved={load}
       />
 
       {/* Perfil do investidor + Esboco IA */}

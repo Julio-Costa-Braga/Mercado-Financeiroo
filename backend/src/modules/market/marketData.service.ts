@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma'
 import { logger } from '../../config/logger'
 import { dispatch, EventTopics } from '../../config/events'
 import { loadActiveAlerts, evaluateAlerts } from '../alerts/alertEngine'
+import { syncTenoroxQuotes } from './tenorox.service'
 
 // M22 - Feed de mercado
 // Atualiza as cotacoes em intervalos regulares (padrao 10 minutos).
@@ -14,7 +15,7 @@ import { loadActiveAlerts, evaluateAlerts } from '../alerts/alertEngine'
 // muito da realidade quando um provider alguna falha.
 // A cada ciclo tambem avalia alertas ativos e gera notificacoes em tempo real.
 
-const DEFAULT_INTERVAL_MS = 10 * 60 * 1000
+const DEFAULT_INTERVAL_MS = 60 * 60 * 1000
 
 const SIM_VOLATILITY: Record<string, number> = {
   CRYPTO: 0.004,
@@ -321,6 +322,13 @@ export async function updateMarketQuotes(): Promise<{ updated: number; simulated
     } catch (err: any) {
       logger.warn(`Market update falhou para ${asset.ticker}: ${err.message}`)
     }
+  }
+
+  try {
+    const fromTenorox = await syncTenoroxQuotes(assets.map((asset) => ({ id: asset.id, ticker: asset.ticker })))
+    if (fromTenorox > 0) logger.info(`[tenorox] ${fromTenorox} cotações/market cap atualizados`)
+  } catch (err: any) {
+    logger.warn(`[tenorox] falha ao coletar: ${err.message}`)
   }
 
   logger.info(`[market] ${updated} cotacoes atualizadas (${external} externas, ${simulated} simuladas)`)

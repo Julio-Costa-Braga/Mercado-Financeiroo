@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 export type Locale = 'pt' | 'en' | 'es'
 
 const pt = {
-  'app.name': 'Market Now',
+  'app.name': 'Market Now Trade',
   'app.tagline': 'Plataforma de Mercado Financeiro',
   'app.subtitle': 'Análise de mercado, gestão de clientes e inteligência em um só lugar.',
   'app.feature.1.title': 'Mercado em tempo real',
@@ -295,7 +295,7 @@ export type Dict = {
 }
 
 const en: Dict = {
-  'app.name': 'Market Now',
+  'app.name': 'Market Now Trade',
   'app.tagline': 'Financial Markets Platform',
   'app.subtitle': 'Market analytics, client management and intelligence in one place.',
   'app.feature.1.title': 'Real-time markets',
@@ -582,7 +582,7 @@ const en: Dict = {
 }
 
 const es: Dict = {
-  'app.name': 'Market Now',
+  'app.name': 'Market Now Trade',
   'app.tagline': 'Plataforma de Mercados Financieros',
   'app.subtitle': 'Análisis de mercado, gestión de clientes e inteligencia en un solo lugar.',
   'app.feature.1.title': 'Mercados en tiempo real',

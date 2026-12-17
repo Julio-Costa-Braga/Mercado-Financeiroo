@@ -81,15 +81,26 @@ export async function getTasksToday(req: Request, res: Response, next: NextFunct
 export async function createTask(req: Request, res: Response, next: NextFunction) {
   try {
     const { title, clientId, ownerId, type, priority, dueAt, notes } = req.body
+    if (!title || !String(title).trim()) throw Errors.badRequest('Informe o título da tarefa')
+    const cleanClient = clientId && String(clientId).trim() ? String(clientId) : null
+    if (cleanClient) {
+      const client = await prisma.client.findUnique({ where: { id: cleanClient }, select: { id: true } })
+      if (!client) throw Errors.badRequest('Selecione o cliente na lista, não apenas o nome digitado')
+    }
+    let due: Date | undefined
+    if (dueAt) {
+      due = new Date(dueAt)
+      if (Number.isNaN(due.getTime())) throw Errors.badRequest('Data de vencimento inválida')
+    }
     const task = await prisma.task.create({
       data: {
-        title,
-        clientId,
+        title: String(title).trim(),
+        clientId: cleanClient,
         ownerId: ownerId || req.user!.id,
-        type,
+        type: type || 'FOLLOW_UP',
         priority: priority || 'MEDIUM',
-        dueAt: dueAt ? new Date(dueAt) : undefined,
-        notes,
+        dueAt: due,
+        notes: notes ? String(notes) : undefined,
       },
       include: {
         client: { select: { id: true, name: true } },

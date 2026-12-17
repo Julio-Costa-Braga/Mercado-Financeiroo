@@ -2,8 +2,9 @@ import { Request, Response, NextFunction } from 'express'
 import { prisma } from '../../config/prisma'
 import { Errors } from '../../utils/errors'
 import { dispatch, EventTopics } from '../../config/events'
+import bcrypt from 'bcryptjs'
 import { generateClientSketch } from '../ai/ai.service'
-import * as XLSX from 'xlsx'
+import { rowsFromWorkbook, splitPackedLine } from './spreadsheet'
 
 const CLIENT_SELECT = {
   id: true,
@@ -48,11 +49,15 @@ export async function listClients(req: Request, res: Response, next: NextFunctio
       where.interests = { some: { interest: { contains: interest, mode: 'insensitive' } } }
     }
     if (search) {
-      where.OR = [{ name: { contains: search, mode: 'insensitive' } }, { email: { contains: search, mode: 'insensitive' } }]
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } },
+      ]
     }
 
     const pageNum = Math.max(1, parseInt(page) || 1)
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 50))
+    const limitNum = Math.min(300, Math.max(1, parseInt(limit) || 50))
 
     const [total, clients] = await Promise.all([
       prisma.client.count({ where }),
@@ -170,87 +175,56 @@ export async function importClients(req: Request, res: Response, next: NextFunct
     if (!file) throw Errors.badRequest('Envie um arquivo Excel ou CSV')
     if (file.size > 12 * 1024 * 1024) throw Errors.badRequest('Arquivo excede 12MB')
 
-    let workbook: XLSX.WorkBook
+    let parsed: ReturnType<typeof rowsFromWorkbook>
     try {
-      workbook = XLSX.read(file.buffer, { type: 'buffer' })
+      parsed = rowsFromWorkbook(file.originalname || '', file.mimetype || '', file.buffer)
     } catch {
       throw Errors.badRequest('Arquivo inválido — envie um .xlsx, .xls ou CSV válido')
     }
-
-    const sheet = workbook.Sheets[workbook.SheetNames[0]]
-    if (!sheet) throw Errors.badRequest('O arquivo não possui planilhas')
-
-    const rows: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '' })
-    if (rows.length === 0) throw Errors.badRequest('A planilha está vazia')
-
-    const norm = (h: string) =>
-      String(h || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .trim()
-
-    const keyFor = (header: string, variants: string[]) => {
-      const n = norm(header)
-      return variants.some((v) => n.includes(v))
-    }
+    if (parsed.length === 0) throw Errors.badRequest('A planilha está vazia ou sem coluna de nome')
 
     const imported: any[] = []
     const skipped: string[] = []
-    let totalRows = 0
+    const totalRows = parsed.length
 
-    for (const row of rows) {
-      totalRows += 1
-      const headers = Object.keys(row)
-      let name = ''
-      let email = ''
-      let phone = ''
-      let country = ''
-      let interests: string[] = []
-
-      for (const h of headers) {
-        const raw = String(row[h] ?? '').trim()
-        if (!raw) continue
-        if (keyFor(h, ['nome', 'name', 'cliente'])) name = name || raw
-        else if (keyFor(h, ['email', 'e-mail', 'mail'])) email = email || raw
-        else if (keyFor(h, ['telefone', 'phone', 'celular', 'tel'])) phone = phone || raw
-        else if (keyFor(h, ['pais', 'país', 'country', 'p'])) country = country || raw
-        else if (keyFor(h, ['interesse', 'interests', 'interesses'])) interests = raw.split(/[,;]/).map((i) => i.trim()).filter(Boolean)
-      }
-
+    for (const [index, row] of parsed.entries()) {
+      const name = row.name.trim()
+      const email = row.email.trim().toLowerCase()
+      const phone = row.phone.trim()
+      const country = row.country.trim()
       if (!name) {
-        skipped.push(`linha ${totalRows + 1}: sem nome`)
+        skipped.push(`linha ${index + 2}: sem nome`)
         continue
       }
 
-      const exists = email
-        ? await prisma.client.findFirst({
-            where: { email: email.toLowerCase() },
-            select: { id: true },
-          })
-        : null
+      try {
+        const exists = email
+          ? await prisma.client.findFirst({ where: { email }, select: { id: true } })
+          : phone
+            ? await prisma.client.findFirst({ where: { phone }, select: { id: true } })
+            : null
+        if (exists) {
+          skipped.push(`${name}: já cadastrado`)
+          continue
+        }
 
-      if (exists) {
-        skipped.push(`${name}: e-mail já cadastrado`)
-        continue
+        const client = await prisma.client.create({
+          data: {
+            name,
+            email: email || undefined,
+            phone: phone || undefined,
+            country: country || undefined,
+            salesStage: 'CRM_BASE',
+            interests: row.interests.length
+              ? { create: row.interests.map((interest) => ({ interest, weight: 5 })) }
+              : undefined,
+          },
+          select: CLIENT_SELECT,
+        })
+        imported.push(client)
+      } catch {
+        skipped.push(`${name}: não foi possível gravar`)
       }
-
-      const client = await prisma.client.create({
-        data: {
-          name,
-          email: email || undefined,
-          phone: phone || undefined,
-          country: country || undefined,
-          salesStage: 'CRM_BASE',
-          interests: interests.length ? { create: interests.map((i) => ({ interest: i, weight: 5 })) } : undefined,
-        },
-        select: CLIENT_SELECT,
-      })
-      imported.push(client)
-
-      queueMicrotask(() => {
-        generateClientSketch(client.id).catch(() => {})
-      })
     }
 
     await prisma.auditLog.create({
@@ -259,8 +233,8 @@ export async function importClients(req: Request, res: Response, next: NextFunct
         action: 'clients.imported',
         entity: 'Client',
         entityId: '',
-        meta: { imported: imported.length, skipped: skipped.length, totalRows },
-      } as any,
+        after: { imported: imported.length, skipped: skipped.length, totalRows },
+      },
     })
 
     res.status(201).json({ imported: imported.length, skipped: skipped.slice(0, 50), totalRows })
@@ -391,18 +365,149 @@ export async function addNote(req: Request, res: Response, next: NextFunction) {
 export async function addContact(req: Request, res: Response, next: NextFunction) {
   try {
     const { id } = req.params
-    const { contactAt, type, notes, via } = req.body
+    const { contactAt, type, notes, via, keyword, contactName } = req.body
+    const who = String(contactName || '').trim()
+    const key = String(keyword || via || '').trim()
+    const text = String(notes || '').trim()
+    const storedNotes = who ? `[por:${who}]\n${text}` : text
+    const when = contactAt ? new Date(contactAt) : new Date()
+    if (Number.isNaN(when.getTime())) throw Errors.badRequest('Data do contato inválida')
+
     await prisma.clientContact.create({
-      data: { clientId: id, userId: req.user!.id, contactAt: contactAt || new Date(), type, notes, via },
+      data: {
+        clientId: id,
+        userId: req.user!.id,
+        contactAt: when,
+        type: type || 'NOTE',
+        notes: storedNotes,
+        via: key || 'manual',
+      },
     })
     await prisma.client.update({
       where: { id },
-      data: { lastContactAt: contactAt || new Date(), lastInteractionAt: new Date() },
+      data: { lastContactAt: when, lastInteractionAt: new Date() },
     })
     await prisma.clientEvent.create({
-      data: { clientId: id, type, date: contactAt || new Date() },
+      data: {
+        clientId: id,
+        type: type || 'NOTE',
+        date: when,
+        meta: { keyword: key, contactName: who, notes: text },
+      },
     })
     res.status(201).json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function repairImportedClients(req: Request, res: Response, next: NextFunction) {
+  try {
+    const packed = await prisma.client.findMany({
+      where: {
+        OR: [{ name: { contains: ';' } }, { name: { contains: '@' } }],
+      },
+      select: { id: true, name: true, email: true, phone: true, country: true },
+    })
+
+    let fixed = 0
+    const skipped: string[] = []
+    for (const client of packed) {
+      const parsed = splitPackedLine(client.name)
+      if (!parsed) {
+        skipped.push(client.name)
+        continue
+      }
+      const emailOwner = parsed.email
+        ? await prisma.client.findFirst({
+            where: { email: parsed.email, NOT: { id: client.id } },
+            select: { id: true },
+          })
+        : null
+      await prisma.client.update({
+        where: { id: client.id },
+        data: {
+          name: parsed.name,
+          email: client.email || (emailOwner ? undefined : parsed.email || undefined),
+          phone: client.phone || parsed.phone || undefined,
+          country: client.country || parsed.country || undefined,
+        },
+      })
+      fixed += 1
+    }
+
+    res.json({ scanned: packed.length, fixed, skipped: skipped.slice(0, 30) })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function setClientPortalPassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = req.params
+    const password = String(req.body?.password || '')
+    const email = String(req.body?.email || '').trim().toLowerCase()
+    if (password.length < 8) throw Errors.badRequest('A senha deve ter pelo menos 8 caracteres')
+
+    const client = await prisma.client.findUnique({ where: { id } })
+    if (!client) throw Errors.notFound('Cliente não encontrado')
+
+    const emailToUse = email || (client.email || '').toLowerCase()
+    if (!emailToUse) throw Errors.badRequest('Informe o e-mail de acesso do cliente')
+
+    const passwordHash = await bcrypt.hash(password, 10)
+    let userId = client.userId
+
+    if (userId) {
+      const taken = await prisma.user.findFirst({
+        where: { email: emailToUse, NOT: { id: userId } },
+        select: { id: true },
+      })
+      if (taken) throw Errors.badRequest('Este e-mail já pertence a outro usuário')
+      await prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash, email: emailToUse, status: 'ACTIVE' },
+      })
+    } else {
+      const existing = await prisma.user.findUnique({ where: { email: emailToUse } })
+      if (existing && existing.role !== 'CLIENT') {
+        throw Errors.badRequest('Este e-mail já é de um usuário da equipe')
+      }
+      if (existing) {
+        await prisma.user.update({
+          where: { id: existing.id },
+          data: { passwordHash, status: 'ACTIVE', name: client.name },
+        })
+        userId = existing.id
+      } else {
+        const created = await prisma.user.create({
+          data: {
+            email: emailToUse,
+            name: client.name,
+            passwordHash,
+            role: 'CLIENT',
+            status: 'ACTIVE',
+          },
+        })
+        userId = created.id
+      }
+      await prisma.client.update({
+        where: { id },
+        data: { userId, email: client.email || emailToUse },
+      })
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        userId: req.user!.id,
+        action: 'client.portal_password',
+        entity: 'Client',
+        entityId: id,
+        after: { email: emailToUse },
+      },
+    })
+
+    res.json({ ok: true, email: emailToUse })
   } catch (err) {
     next(err)
   }
