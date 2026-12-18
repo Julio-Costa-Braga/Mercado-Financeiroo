@@ -6,6 +6,7 @@ import { Card, Spinner, StatusBadge, formatDate } from '@/components/ui'
 import { ClickToCall } from '@/components/ClickToCall'
 import { api } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
+import { displayCountry } from '@/lib/phoneCountry'
 
 interface Client {
   id: string
@@ -17,6 +18,7 @@ interface Client {
   churnRisk: number
   priorityScore: number
   lastContactAt: string | null
+  createdAt: string
   owner: { name: string } | null
   interests: Array<{ interest: string }>
 }
@@ -34,6 +36,7 @@ export default function ClientsPage() {
   const [importMsg, setImportMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const [newClient, setNewClient] = useState({ name: '', email: '', country: '', interests: '' })
+  const [base, setBase] = useState<'all' | 'old' | 'new'>('all')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -169,10 +172,16 @@ export default function ClientsPage() {
         <input value={churnMin} onChange={(e) => setChurnMin(e.target.value)} type="number" placeholder="Churn risk mín." className="bg-market-card border border-market-border rounded-md px-3 py-2 text-sm text-gray-200 w-32" />
       </div>
 
-      {loading ? (
+      {loading && clients.length === 0 ? (
         <Spinner />
       ) : (
         <Card>
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-market-border">
+            <BaseChip active={base === 'all'} onClick={() => setBase('all')}>Todos · {clients.length}</BaseChip>
+            <BaseChip active={base === 'old'} onClick={() => setBase('old')}>Base antiga · {clients.filter((c) => !isRecent(c.createdAt)).length}</BaseChip>
+            <BaseChip active={base === 'new'} onClick={() => setBase('new')}>Novos · {clients.filter((c) => isRecent(c.createdAt)).length}</BaseChip>
+            <span className="text-[11px] text-gray-500 ml-1">Novos são quem entrou nos últimos 30 dias. A base antiga continua na mesma lista.</span>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -189,15 +198,21 @@ export default function ClientsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-market-border">
-                {clients.map((c) => (
+                {clients.filter((c) => base === 'all' || (base === 'new' ? isRecent(c.createdAt) : !isRecent(c.createdAt))).map((c) => (
                   <tr key={c.id} className="hover:bg-market-bg">
                     <td className="px-3 py-2">
-                      <Link href={`/clients/${c.id}`} title={c.name} className="block max-w-[16rem] truncate font-medium text-gray-200 hover:text-market-accent">{c.name}</Link>
+                      <Link href={`/clients/${c.id}`} title={c.name} className="flex items-center gap-2 max-w-[18rem] font-medium text-gray-200 hover:text-market-accent">
+                        <span className="truncate">{c.name}</span>
+                        <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded-full border ${isRecent(c.createdAt) ? 'text-emerald-300 border-emerald-400/40 bg-emerald-400/10' : 'text-gray-400 border-market-border'}`}>
+                          {isRecent(c.createdAt) ? 'Novo' : 'Base'}
+                        </span>
+                      </Link>
+                      <p className="text-[10px] text-gray-500 mt-0.5">entrou {formatDate(c.createdAt)}</p>
                       <div className="mt-1"><ClickToCall sources={[c.phone, c.name]} /></div>
                     </td>
                     <td className="px-3 py-2 text-gray-400">{c.phone || '—'}</td>
                     <td className="px-3 py-2 text-gray-400">{c.email || '—'}</td>
-                    <td className="px-3 py-2 text-gray-400">{c.country || '—'}</td>
+                    <td className="px-3 py-2 text-gray-400">{displayCountry(c.country, c.phone) || '—'}</td>
                     <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
                     <td className="px-3 py-2 text-gray-400">{c.owner?.name || '—'}</td>
                     <td className="px-3 py-2 text-gray-500">{formatDate(c.lastContactAt)}</td>
@@ -221,5 +236,24 @@ export default function ClientsPage() {
         </Card>
       )}
     </Main>
+  )
+}
+
+const RECENT_MS = 30 * 24 * 60 * 60 * 1000
+
+function isRecent(createdAt?: string) {
+  if (!createdAt) return false
+  return Date.now() - new Date(createdAt).getTime() < RECENT_MS
+}
+
+function BaseChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`h-7 px-2.5 rounded-full text-xs border ${active ? 'bg-market-accent/15 text-white border-market-accent/40' : 'text-gray-400 border-market-border hover:text-white'}`}
+    >
+      {children}
+    </button>
   )
 }

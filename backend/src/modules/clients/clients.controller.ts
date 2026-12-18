@@ -5,6 +5,7 @@ import { dispatch, EventTopics } from '../../config/events'
 import bcrypt from 'bcryptjs'
 import { generateClientSketch } from '../ai/ai.service'
 import { rowsFromWorkbook, splitPackedLine } from './spreadsheet'
+import { countryFromPhone } from './phoneCountry'
 
 const CLIENT_SELECT = {
   id: true,
@@ -70,7 +71,15 @@ export async function listClients(req: Request, res: Response, next: NextFunctio
       }),
     ])
 
-    res.json({ clients, total, page: pageNum, limit: limitNum })
+    res.json({
+      clients: clients.map((client) => ({
+        ...client,
+        country: client.country || countryFromPhone(client.phone),
+      })),
+      total,
+      page: pageNum,
+      limit: limitNum,
+    })
   } catch (err) {
     next(err)
   }
@@ -99,7 +108,7 @@ export async function getClient(req: Request, res: Response, next: NextFunction)
         events: { orderBy: { date: 'desc' }, take: 100 },
         scores: { orderBy: { createdAt: 'desc' }, take: 30 },
         retentionHistory: { orderBy: { createdAt: 'desc' }, take: 50 },
-        watchlists: { include: { assets: { include: { asset: true } } } },
+        watchlists: { select: { id: true, assets: { select: { asset: { select: { ticker: true, name: true } } } } } },
         tasks: {
           orderBy: { createdAt: 'desc' },
           take: 50,
@@ -140,7 +149,7 @@ export async function createClient(req: Request, res: Response, next: NextFuncti
         name,
         email,
         phone,
-        country,
+        country: country || countryFromPhone(phone),
         status,
         // Clientes novos entram na base do CRM (VENDAS) sem dono: o gateway
         // (ADMIN/MANAGER/CRM) faz a atribuição para um vendedor.
@@ -213,7 +222,7 @@ export async function importClients(req: Request, res: Response, next: NextFunct
             name,
             email: email || undefined,
             phone: phone || undefined,
-            country: country || undefined,
+            country: country || countryFromPhone(phone) || undefined,
             salesStage: 'CRM_BASE',
             interests: row.interests.length
               ? { create: row.interests.map((interest) => ({ interest, weight: 5 })) }

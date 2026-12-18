@@ -21,6 +21,7 @@ export const api = {
   clearTokens() {
     localStorage.removeItem('accessToken')
     localStorage.removeItem('refreshToken')
+    try { sessionStorage.removeItem('mnt-role') } catch {}
   },
 
   async request<T = any>(

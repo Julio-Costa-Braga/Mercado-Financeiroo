@@ -270,6 +270,7 @@ export function Sidebar() {
     try {
       const data = await api.get<{ user: User }>('/auth/me')
       setUser(data.user)
+      if (data.user?.role) sessionStorage.setItem('mnt-role', data.user.role)
     } catch {
       setUser(null)
     } finally {
@@ -361,14 +362,24 @@ export function Main({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    if (!api.getToken()) {
+    const cached = sessionStorage.getItem('mnt-role')
+    if (cached) {
+      setGuardRole(cached)
+      setReady(true)
+    } else if (!api.getToken()) {
       setReady(true)
       return
     }
     api
       .get<{ user: { role: string } }>('/auth/me')
-      .then((d) => setGuardRole(d.user?.role || null))
-      .catch(() => setGuardRole(null))
+      .then((d) => {
+        const role = d.user?.role || null
+        setGuardRole(role)
+        if (role) sessionStorage.setItem('mnt-role', role)
+      })
+      .catch(() => {
+        if (!cached) setGuardRole(null)
+      })
       .finally(() => setReady(true))
   }, [])
 

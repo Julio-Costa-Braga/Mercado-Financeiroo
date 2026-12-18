@@ -5,6 +5,7 @@ import { Main } from '@/components/layout'
 import { Button, Card, EmptyState, PageHeader, Spinner, StatusBadge, formatDate, inputCls } from '@/components/ui'
 import { ClientDesk } from '@/components/ClientDesk'
 import { api } from '@/lib/api'
+import { displayCountry } from '@/lib/phoneCountry'
 
 interface Client360 {
   client: any
@@ -199,7 +200,7 @@ export default function Client360Page() {
         title={<span className="flex items-center gap-3">{c.name} <StatusBadge status={c.status} /></span>}
         subtitle={
           <span className="flex items-center gap-3">
-            <span>{c.country || '—'} · Owner: {c.owner?.name || '—'} · Churn Risk: {c.churnRisk}</span>
+            <span>{displayCountry(c.country, c.phone) || '—'} · Owner: {c.owner?.name || '—'} · Churn Risk: {c.churnRisk}</span>
             {hasProfile && (
               <span className="flex gap-1.5">
                 <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-market-accent/10 text-market-accent border border-market-accent/30">
