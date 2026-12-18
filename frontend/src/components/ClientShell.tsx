@@ -14,11 +14,15 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const [name, setName] = useState('')
+  const [role, setRole] = useState('')
   const [clock, setClock] = useState('')
   const [menu, setMenu] = useState(false)
 
   useEffect(() => {
-    api.get<{ user: { name: string } }>('/auth/me').then((d) => setName(d.user?.name || '')).catch(() => {})
+    api.get<{ user: { name: string; role: string } }>('/auth/me').then((d) => {
+      setName(d.user?.name || '')
+      setRole(d.user?.role || '')
+    }).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -81,6 +85,14 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
       </header>
       <div className="flex flex-1 min-h-0">
         <aside className="w-[68px] shrink-0 bg-[#f7f8fb] border-r border-[#e6e9ef] flex flex-col items-center py-3">
+          {role && role !== 'CLIENT' && (
+            <Link href="/dashboard" className="w-[60px] rounded-lg px-1 py-2 text-center text-[#8b95a7] hover:text-[#516074]">
+              <svg className="w-5 h-5 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}>
+                <path strokeLinecap="round" d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z" />
+              </svg>
+              <span className="block text-[10px] mt-1">Painel</span>
+            </Link>
+          )}
           {NAV.map((item) => {
             const active = item.href === '/portal' ? pathname === '/portal' : pathname.startsWith(item.href)
             return (

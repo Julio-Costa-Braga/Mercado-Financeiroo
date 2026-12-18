@@ -56,6 +56,7 @@ interface NavItem {
 }
 
 const TEAM_NAV: NavItem[] = [
+  { href: '/portal', labelKey: 'nav.trading', icon: 'market', module: 'dashboard' },
   { href: '/dashboard', labelKey: 'nav.dashboard', icon: 'dashboard', module: 'dashboard' },
   { href: '/market/stocks', labelKey: 'nav.markets', icon: 'market', module: 'market' },
   { href: '/research', labelKey: 'nav.research', icon: 'research', module: 'research' },
@@ -352,7 +353,6 @@ export function Sidebar() {
 }
 
 const TEAM_PATHS = ['/dashboard', '/research', '/macro', '/calendar', '/clients', '/vendas', '/retention', '/deposits', '/watchlist', '/tasks', '/reports', '/integrations', '/admin', '/audit', '/health']
-const CLIENT_PATHS = ['/portal']
 
 export function Main({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -374,12 +374,9 @@ export function Main({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!guardRole) return
-    const isClientArea = CLIENT_PATHS.some((p) => pathname.startsWith(p))
     const isTeamArea = TEAM_PATHS.some((p) => pathname.startsWith(p))
     if (guardRole === 'CLIENT' && isTeamArea) {
       router.replace('/portal')
-    } else if (guardRole !== 'CLIENT' && isClientArea) {
-      router.replace('/dashboard')
     }
   }, [guardRole, pathname, router])
 
@@ -387,7 +384,7 @@ export function Main({ children }: { children: React.ReactNode }) {
     return <div className="h-screen bg-[#f3f5f8]" />
   }
 
-  if (guardRole === 'CLIENT') {
+  if (guardRole === 'CLIENT' || pathname.startsWith('/portal') || pathname.startsWith('/trading')) {
     return <ClientShell>{children}</ClientShell>
   }
 
