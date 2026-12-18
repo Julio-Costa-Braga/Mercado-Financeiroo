@@ -34,7 +34,7 @@ function AccountScreen() {
   }, [])
 
   return (
-    <div className="p-4 md:p-6">
+    <div className="h-full overflow-auto p-4 md:p-6">
       <p className="text-sm text-slate-500 mb-4">Welcome back, {name || 'cliente'}</p>
       <div className="bg-white border border-slate-200 rounded-xl min-h-[70vh] grid grid-cols-1 md:grid-cols-[220px_1fr]">
         <nav className="border-b md:border-b-0 md:border-r border-slate-200 p-3 space-y-1">

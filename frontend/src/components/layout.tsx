@@ -358,13 +358,18 @@ export function Main({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const [guardRole, setGuardRole] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    if (!api.getToken()) return
+    if (!api.getToken()) {
+      setReady(true)
+      return
+    }
     api
       .get<{ user: { role: string } }>('/auth/me')
       .then((d) => setGuardRole(d.user?.role || null))
       .catch(() => setGuardRole(null))
+      .finally(() => setReady(true))
   }, [])
 
   useEffect(() => {
@@ -377,6 +382,10 @@ export function Main({ children }: { children: React.ReactNode }) {
       router.replace('/dashboard')
     }
   }, [guardRole, pathname, router])
+
+  if (!ready) {
+    return <div className="h-screen bg-[#f3f5f8]" />
+  }
 
   if (guardRole === 'CLIENT') {
     return <ClientShell>{children}</ClientShell>

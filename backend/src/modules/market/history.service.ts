@@ -27,6 +27,10 @@ export function yahooSymbol(asset: { ticker: string; type: string }): string {
 
 const RANGE_MAP: Record<string, { range: string; interval: string }> = {
   '1D': { range: '1d', interval: '5m' },
+  M5: { range: '1d', interval: '5m' },
+  M15: { range: '5d', interval: '15m' },
+  H1: { range: '10d', interval: '60m' },
+  D1: { range: '6mo', interval: '1d' },
   '5D': { range: '5d', interval: '30m' },
   '1M': { range: '1mo', interval: '1d' },
   '3M': { range: '3mo', interval: '1d' },
