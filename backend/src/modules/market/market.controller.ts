@@ -219,7 +219,16 @@ export async function getBars(req: Request, res: Response, next: NextFunction) {
       take: Math.min(1000, parseInt(range) || 100),
     })
 
-    res.json({ bars: bars.reverse() })
+    res.json({
+      bars: bars.reverse().map((bar) => ({
+        open: bar.open,
+        high: bar.high,
+        low: bar.low,
+        close: bar.close,
+        volume: bar.volume == null ? null : bar.volume.toString(),
+        timestamp: bar.timestamp,
+      })),
+    })
   } catch (err) {
     next(err)
   }
